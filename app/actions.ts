@@ -2,8 +2,8 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { rwp, RwpError } from '@/lib/rwp';
 import { getMember, saveMember } from '@/lib/member';
+import { listMatches, saveMatches } from '@/lib/matches';
 import { londonToIso } from '@/lib/time';
 
 function back(path: string, error?: unknown): never {
@@ -44,48 +44,26 @@ export async function buyMatch(matchId: string) {
   revalidatePath('/', 'layout');
 }
 
-// ---- Matches (as the club would set them up) ----
+// ---- Fixtures (the club's own list) ----
 
 export async function createMatch(form: FormData) {
+  const id = String(form.get('id') || '').trim();
+  const title = String(form.get('title') || '').trim();
+  let kickoffAt: string;
   try {
-    await rwp('/matches', {
-      method: 'POST',
-      body: JSON.stringify({
-        id: String(form.get('id') || '').trim(),
-        channelId: String(form.get('channelId') || ''),
-        title: String(form.get('title') || '').trim(),
-        kickoffAt: londonToIso(String(form.get('kickoff') || '')),
-      }),
-    });
+    if (!/^[A-Za-z0-9_.:-]{1,100}$/.test(id)) throw new Error('Match ID: letters, numbers, - _ . or :');
+    if (!title || title.length > 200) throw new Error('Give the match a title.');
+    kickoffAt = londonToIso(String(form.get('kickoff') || ''));
   } catch (err) {
     back('/', err);
   }
+  const list = await listMatches();
+  if (list.some((m) => m.id === id)) back('/', 'That match ID is already used.');
+  await saveMatches([...list, { id, title, kickoffAt }]);
   back('/');
 }
 
 export async function deleteMatch(matchId: string) {
-  try {
-    await rwp(`/matches/${encodeURIComponent(matchId)}`, { method: 'DELETE' });
-  } catch (err) {
-    if (!(err instanceof RwpError && err.status === 404)) back('/', err);
-  }
+  await saveMatches((await listMatches()).filter((m) => m.id !== matchId));
   back('/');
-}
-
-// ---- Stop watching on other devices ----
-
-export async function stopOtherDevices(matchId: string) {
-  const m = await getMember();
-  if (!m) back('/');
-  let stopped = 0;
-  try {
-    const res = await rwp<{ stopped: number }>(`/viewers/${encodeURIComponent(m.id)}/stop`, {
-      method: 'POST',
-      body: JSON.stringify({ matchId }),
-    });
-    stopped = res.stopped;
-  } catch (err) {
-    back(`/matches/${encodeURIComponent(matchId)}`, err);
-  }
-  back(`/matches/${encodeURIComponent(matchId)}?stopped=${stopped}`);
 }

@@ -41,3 +41,4 @@ code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 
 details summary { cursor: pointer; color: var(--accent); }
 form.inline { display: inline; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+pre { background: #f0f2f5; padding: 10px 12px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }

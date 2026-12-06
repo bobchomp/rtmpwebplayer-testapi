@@ -1,4 +1,4 @@
-// Kick-off times are typed in UK time and sent to the API in UTC.
+// Kick-off times are typed in UK time and stored in UTC.
 
 const LONDON = 'Europe/London';
 

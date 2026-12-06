@@ -2,13 +2,15 @@
   "name": "rtmpwebplayer-testapi",
   "version": "0.1.0",
   "private": true,
-  "description": "A throwaway Next.js club site for testing the RTMP Web Player club TV API. Not for production.",
+  "description": "A throwaway Next.js club site for testing the RTMP Web Player's Signed Tokens. Not for production.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start"
   },
   "dependencies": {
+    "@types/jsonwebtoken": "9.0.10",
+    "jsonwebtoken": "9.0.2",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
