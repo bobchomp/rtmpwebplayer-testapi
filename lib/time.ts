@@ -20,3 +20,20 @@ export function formatKickoff(iso: string): string {
     timeZone: LONDON, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   });
 }
+
+// "in 2 hours", "started 20 min ago", for the match cards.
+export function kickoffFromNow(iso: string, now = Date.now()): { text: string; state: 'upcoming' | 'soon' | 'on' | 'past' } {
+  const mins = Math.round((Date.parse(iso) - now) / 60000);
+  const span = (m: number) => {
+    const a = Math.abs(m);
+    if (a < 60) return `${a} min`;
+    const h = Math.round(a / 60);
+    if (h < 48) return `${h} hour${h === 1 ? '' : 's'}`;
+    const d = Math.round(h / 24);
+    return `${d} days`;
+  };
+  if (mins > 120) return { text: `in ${span(mins)}`, state: 'upcoming' };
+  if (mins > 0) return { text: `in ${span(mins)}`, state: 'soon' };
+  if (mins > -180) return { text: mins === 0 ? 'kicking off now' : `started ${span(mins)} ago`, state: 'on' };
+  return { text: `${span(mins)} ago`, state: 'past' };
+}

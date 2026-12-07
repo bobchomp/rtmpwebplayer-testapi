@@ -1,11 +1,13 @@
 import Link from 'next/link';
-import { channelId, configured } from '@/lib/token';
+import { configured } from '@/lib/token';
 import { listMatches } from '@/lib/matches';
 import { canWatch, getMember } from '@/lib/member';
-import { formatKickoff } from '@/lib/time';
-import { buyMatch, buySeason, cancelSeason, createMatch, deleteMatch, signIn, signOut } from './actions';
+import { formatKickoff, kickoffFromNow } from '@/lib/time';
+import { addSampleMatches, buyMatch, buySeason, cancelSeason, createMatch, deleteMatch, signIn } from './actions';
 
 export const dynamic = 'force-dynamic';
+
+const STATE_BADGE = { upcoming: 'off', soon: 'soon', on: 'on', past: 'off' } as const;
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -15,73 +17,95 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   return (
     <>
       {error && <p className="message error">{error}</p>}
-      {!configured() && <p className="message error">Set RWP_PLAYER_BASE, RWP_CHANNEL_ID and RWP_TOKEN_SECRET, then restart.</p>}
+      {!configured() && (
+        <p className="message warn">The player isn&apos;t set up yet. See <Link href="/setup">Setup</Link>.</p>
+      )}
+
+      <section className="hero">
+        <div>
+          <h1>{member ? `Welcome back, ${member.id}` : 'Watch every match live'}</h1>
+          <p>
+            {member
+              ? member.season
+                ? 'Your season pass covers every match below.'
+                : 'Buy a pass for a match, or a season pass for all of them.'
+              : 'Sign in with any member ID to try it. Passes are free here.'}
+          </p>
+        </div>
+        <div className="hero-actions">
+          {!member ? (
+            <form action={signIn} className="row">
+              <label>
+                Member ID
+                <input name="memberId" defaultValue="member-1" required />
+              </label>
+              <button>Sign in</button>
+            </form>
+          ) : member.season ? (
+            <form action={cancelSeason}><button className="ghost">Cancel season pass</button></form>
+          ) : (
+            <form action={buySeason}><button>Buy season pass (free)</button></form>
+          )}
+        </div>
+      </section>
 
       <section className="panel">
-        <h2>Your account</h2>
-        {member ? (
-          <div className="row">
-            <span>Signed in as member <b className="mono">{member.id}</b></span>
-            {member.season ? <span className="badge">Season pass</span> : <span className="badge off">No season pass</span>}
-            {member.season ? (
-              <form action={cancelSeason}><button className="secondary">Cancel season pass</button></form>
-            ) : (
-              <form action={buySeason}><button>Buy season pass (free)</button></form>
-            )}
-            <form action={signOut}><button className="secondary">Sign out</button></form>
+        <div className="panel-head">
+          <h2>Matches</h2>
+          <form action={addSampleMatches} className="push"><button className="secondary">Add sample matches</button></form>
+        </div>
+
+        {matches.length === 0 ? (
+          <div className="empty">
+            <span>No matches yet.</span>
+            <form action={addSampleMatches}><button>Add three sample matches</button></form>
           </div>
         ) : (
-          <form action={signIn} className="row">
-            <label>
-              Member ID (sent to the player as the viewer ID)
-              <input name="memberId" defaultValue="member-1" required />
-            </label>
-            <button>Sign in</button>
-            <span className="quiet small">Sign in with the same ID in two browsers to test one device at a time.</span>
+          <div className="match-grid">
+            {matches.map((m) => {
+              const when = kickoffFromNow(m.kickoffAt);
+              const has = canWatch(member, m.id);
+              return (
+                <article key={m.id} className={`match-card${when.state === 'on' ? ' on' : ''}`}>
+                  <div className="match-meta">
+                    <span className={`badge ${STATE_BADGE[when.state]}`}>{when.state === 'on' ? 'On now' : when.text}</span>
+                    <span>{formatKickoff(m.kickoffAt)}</span>
+                  </div>
+                  <h3>{m.title}</h3>
+                  <div className="match-meta">
+                    {!member ? <span>Sign in to watch</span>
+                      : has ? <span className="badge">{member.season ? 'Season pass' : 'Match pass'}</span>
+                      : <span>No pass yet</span>}
+                  </div>
+                  <div className="match-actions">
+                    {member && !has && (
+                      <form action={buyMatch.bind(null, m.id)}><button>Buy pass (free)</button></form>
+                    )}
+                    <Link className={`button${member && has ? '' : ' secondary'}`} href={`/matches/${encodeURIComponent(m.id)}`}>
+                      {when.state === 'on' ? 'Watch live' : 'Open'}
+                    </Link>
+                    <form action={deleteMatch.bind(null, m.id)} className="push"><button className="danger">Delete</button></form>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="panel">
+        <details className="add-match">
+          <summary>Add your own match</summary>
+          <form action={createMatch} className="grid">
+            <label>Match ID<input name="id" placeholder="fixture-2026-12-13" required /></label>
+            <label>Title<input name="title" placeholder="Club vs Rivals" required /></label>
+            <label>Kick-off (UK time)<input name="kickoff" type="datetime-local" required /></label>
+            <button>Add match</button>
           </form>
-        )}
-      </section>
-
-      <section className="panel">
-        <h2>Matches</h2>
-        {matches.length === 0 ? (
-          <p className="quiet">No matches yet. Add one below.</p>
-        ) : (
-          <table>
-            <thead><tr><th>Kick-off</th><th>Match</th><th>Your access</th><th /></tr></thead>
-            <tbody>
-              {matches.map((m) => (
-                <tr key={m.id}>
-                  <td>{formatKickoff(m.kickoffAt)}</td>
-                  <td>{m.title}</td>
-                  <td>
-                    {!member ? <span className="quiet">Sign in</span>
-                      : canWatch(member, m.id) ? <span className="badge">{member.season ? 'Season pass' : 'Match pass'}</span>
-                      : <form action={buyMatch.bind(null, m.id)} className="inline"><button className="secondary">Buy match pass (free)</button></form>}
-                  </td>
-                  <td>
-                    <Link className="button" href={`/matches/${encodeURIComponent(m.id)}`}>Watch</Link>{' '}
-                    <form action={deleteMatch.bind(null, m.id)} className="inline"><button className="danger">Delete</button></form>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section className="panel">
-        <h2>Add a match</h2>
-        <form action={createMatch} className="grid">
-          <label>Match ID<input name="id" placeholder="fixture-2026-12-13" required /></label>
-          <label>Title<input name="title" placeholder="Club vs Rivals" required /></label>
-          <label>Kick-off (UK time)<input name="kickoff" type="datetime-local" required /></label>
-          <button>Add match</button>
-        </form>
-        <p className="quiet small">
-          Matches are kept in this browser only. Every match plays the one channel set in RWP_CHANNEL_ID
-          {channelId() ? <> (<span className="mono">{channelId()}</span>)</> : null}; the token just carries the match name.
-        </p>
+          <p className="quiet small">
+            Matches are kept in this browser only. They all play the one channel from Setup; the token just carries the match name.
+          </p>
+        </details>
       </section>
     </>
   );

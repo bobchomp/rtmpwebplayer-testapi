@@ -15,7 +15,19 @@ export function channelId() {
 const HOUR = 60 * 60;
 
 // What the test page can ask for, to see each refusal the player gives.
-export type TokenTest = 'normal' | 'expired' | 'wrong-secret' | 'too-long' | 'other-channel';
+export type TokenTest = 'normal' | 'one-minute' | 'expired' | 'wrong-secret' | 'too-long' | 'other-channel';
+
+// The three settings, for the Setup page: which are set, and what they look
+// like without giving the secret away.
+export function settingsStatus() {
+  const base = process.env.RWP_PLAYER_BASE || '';
+  const secret = process.env.RWP_TOKEN_SECRET || '';
+  return {
+    base: { set: !!base, value: base, https: base.startsWith('https://') },
+    channel: { set: !!process.env.RWP_CHANNEL_ID, value: process.env.RWP_CHANNEL_ID || '' },
+    secret: { set: !!secret, length: secret.length },
+  };
+}
 
 export type PlayerLink = { url: string; claims: Record<string, unknown> };
 
@@ -29,6 +41,7 @@ export function playerLink(memberId: string, match: { title: string; kickoffAt: 
   let ch = channelId();
   let secret = process.env.RWP_TOKEN_SECRET!;
 
+  if (test === 'one-minute') exp = now + 60;
   if (test === 'expired') { iat = now - 2 * HOUR; exp = now - HOUR; }
   if (test === 'too-long') exp = now + 13 * HOUR;
   if (test === 'wrong-secret') secret = `${secret}-not-the-real-one`;

@@ -6,14 +6,24 @@ member ID, and passes are "bought" for free with a click.
 
 It does what a real club site would:
 
-- keeps its own list of matches (here, in a cookie in each browser);
+- keeps its own list of matches (here, in a cookie in each browser; **Add
+  sample matches** adds three around now);
 - on a match page, checks the member has a pass, signs a token for them and
   shows the player with it in an iframe;
-- never calls the RTMP Web Player: the token is made here, with the shared
-  secret, in server code only (`lib/token.ts`).
+- never calls the RTMP Web Player to make a token: it's made here, with the
+  shared secret, in server code only (`lib/token.ts`).
 
-The match page's **Testing** section opens the player with a broken token
-(expired, wrong secret, too long, another channel) so you can see each message.
+Built for testing:
+
+- **Setup** page: checks the three settings and runs a live check against the
+  player (site reachable, channel in Signed Tokens mode, token accepted, this
+  site on the allowed domains), and says what to fix.
+- **Match page** side panel:
+  - **Open as a second device** opens the match in a new tab, which takes
+    over from this one (each page load counts as a device);
+  - **Try a different token**: ends in 1 minute, already expired, wrong
+    secret, lasts 13 hours, another channel, each with what to expect;
+  - **This token**: what's in it, with a countdown to its expiry.
 
 Built with Next.js 16.
 
@@ -60,12 +70,16 @@ under the project's **Settings → Environment Variables**, and deploy. Add the
 
 ## What to try
 
-- **A member with a pass:** sign in, add a match, buy a pass, open the match.
-  The player shows the offline thumbnail until you go live, then goes live.
+- **A member with a pass:** sign in, add sample matches, buy a pass, open the
+  match that's on now. The player shows the offline thumbnail until you go
+  live, then goes live.
 - **No pass:** another member without a pass gets "You need a pass".
-- **One device at a time:** sign in with the same member ID in a second
-  browser, add the same match and buy a pass, then open it. The first browser
-  stops and offers **Watch here instead**, which takes it back.
-- **Broken tokens:** use the buttons under **Testing** on the match page.
-- **A copied link:** open the player link (under **Testing**) in a new tab or
-  another site. It's refused.
+- **One device at a time:** **Open as a second device** on the match page. The
+  first tab stops and offers **Watch here instead**, which takes it back. Two
+  browsers signed in as the same member work too.
+- **A token running out:** **Ends in 1 minute**, then watch the countdown. The
+  player stops about a minute after it reaches zero (it allows a minute for
+  clocks being slightly out).
+- **Broken tokens:** the other options under **Try a different token**.
+- **A copied link:** open the player link (under **This token**) in a new tab
+  or another site. It's refused.

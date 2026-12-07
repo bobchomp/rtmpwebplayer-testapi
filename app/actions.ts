@@ -67,3 +67,20 @@ export async function deleteMatch(matchId: string) {
   await saveMatches((await listMatches()).filter((m) => m.id !== matchId));
   back('/');
 }
+
+// Three matches around now, so there's something to try straight away:
+// one already under way, one later today and one tomorrow.
+export async function addSampleMatches() {
+  const now = Date.now();
+  const hour = 60 * 60 * 1000;
+  const stamp = new Date(now).toISOString().slice(0, 10).replace(/-/g, '');
+  const roundTo15 = (t: number) => new Date(Math.round(t / (15 * 60 * 1000)) * 15 * 60 * 1000).toISOString();
+  const samples = [
+    { id: `sample-${stamp}-1`, title: 'Club vs Rivals FC', kickoffAt: roundTo15(now - 0.5 * hour) },
+    { id: `sample-${stamp}-2`, title: 'Club vs Northfield City', kickoffAt: roundTo15(now + 3 * hour) },
+    { id: `sample-${stamp}-3`, title: 'Harbour Town vs Club', kickoffAt: roundTo15(now + 26 * hour) },
+  ];
+  const list = await listMatches();
+  await saveMatches([...list, ...samples.filter((s) => !list.some((m) => m.id === s.id))]);
+  back('/');
+}
